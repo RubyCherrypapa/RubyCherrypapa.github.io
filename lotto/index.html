@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101114" media="(prefers-color-scheme: dark)">
+<title>로또 데이터 랩</title>
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #F3F4F6;
+  --text: #111214;
+  --quiet: #6B7078;
+  --faint: #9AA0A8;
+  --key: #111214;
+  --on-key: #FFFFFF;
+  --good: #15803D;
+  --warn: #B45309;
+  --bad: #B91C1C;
+  --b1: #D97706; /* 1-10 */
+  --b2: #2563EB; /* 11-20 */
+  --b3: #DC2626; /* 21-30 */
+  --b4: #52525B; /* 31-40 */
+  --b5: #16A34A; /* 41-45 */
+  --stat-ring: #2563EB;
+  --rand-bg: #E5E7EB;
+  --rand-fg: #374151;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgb(255 255 255 / .08);
+    --text: #F4F5F7;
+    --quiet: #B6BAC4;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --good: #4ADE80;
+    --warn: #FBBF24;
+    --bad: #F87171;
+    --rand-bg: rgb(255 255 255 / .14);
+    --rand-fg: #E5E7EB;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: Pretendard, system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
+}
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--card);
+  padding: 5px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+.tab {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--quiet);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .12s ease-out, background .15s ease-out, color .15s ease-out;
+}
+.tab:active { transform: scale(.97); }
+.tab.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.card-head h2 { margin: 0; }
+.caption {
+  font-size: 12px;
+  color: var(--quiet);
+  line-height: 1.45;
+}
+.note {
+  background: var(--fill);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+.note strong { color: var(--text); }
+.games { display: flex; flex-direction: column; gap: 10px; }
+.game-row {
+  background: var(--fill);
+  border-radius: 14px;
+  padding: 11px 12px;
+}
+.game-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.game-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+.game-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.balls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.ball {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  position: relative;
+}
+.ball.z1 { background: var(--b1); }
+.ball.z2 { background: var(--b2); }
+.ball.z3 { background: var(--b3); }
+.ball.z4 { background: var(--b4); }
+.ball.z5 { background: var(--b5); }
+.ball.is-rand {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--faint);
+}
+.ball.is-stat {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--stat-ring);
+}
+.ball.sm {
+  width: 30px;
+  height: 30px;
+  font-size: 12.5px;
+  box-shadow: none;
+}
+.ball.bonus {
+  background: transparent;
+  color: var(--text);
+  border: 1.5px solid var(--faint);
+}
+.plus {
+  font-size: 13px;
+  color: var(--quiet);
+  font-weight: 700;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--quiet);
+}
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dot-ring {
+  width: 10px; height: 10px; border-radius: 999px;
+  display: inline-block;
+  border: 2px solid var(--stat-ring);
+}
+.dot-ring.r { border-color: var(--faint); }
+.game-info {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: var(--quiet);
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fill);
+  margin-top: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.toggle-text { font-size: 13px; line-height: 1.35; }
+.toggle-text small { display: block; color: var(--quiet); font-size: 11.5px; }
+.switch {
+  appearance: none;
+  width: 44px; height: 26px;
+  border-radius: 999px;
+  background: var(--faint);
+  position: relative;
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: background .15s ease-out;
+}
+.switch::after {
+  content: "";
+  width: 20px; height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  position: absolute;
+  top: 3px; left: 3px;
+  transition: transform .15s ease-out;
+}
+.switch:checked { background: var(--key); }
+.switch:checked::after { transform: translateX(18px); }
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .12s ease-out;
+}
+.btn:active { transform: scale(.97); }
+.btn.primary {
+  grid-column: 1 / -1;
+  background: var(--key);
+  color: var(--on-key);
+}
+.toast {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--good);
+  min-height: 18px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+@media (min-width: 560px) {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+}
+.kpi {
+  background: var(--fill);
+  border-radius: 14px;
+  padding: 12px;
+}
+.kpi .label { font-size: 11.5px; color: var(--quiet); }
+.kpi .val { font-size: 20px; font-weight: 800; margin-top: 3px; letter-spacing: -0.02em; }
+.kpi .unit { font-size: 12px; color: var(--quiet); font-weight: 600; margin-left: 2px; }
+.seg {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--quiet);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.active {
+  background: var(--key);
+  color: var(--on-key);
+}
+.num-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+@media (min-width: 560px) {
+  .num-grid { grid-template-columns: repeat(9, 1fr); }
+}
+.num-cell {
+  background: var(--fill);
+  border-radius: 10px;
+  padding: 8px 4px;
+  text-align: center;
+}
+.num-cell .n { font-size: 14px; font-weight: 800; }
+.num-cell .c { font-size: 11.5px; color: var(--quiet); margin-top: 2px; }
+.bar-wrap { display: flex; flex-direction: column; gap: 7px; }
+.bar-row {
+  display: grid;
+  grid-template-columns: 58px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+}
+.bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--key);
+}
+.bar-val { text-align: right; color: var(--quiet); font-size: 12px; }
+.recent-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+}
+.recent-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--quiet);
+}
+.recent-top strong { color: var(--text); }
+.log-list { display: flex; flex-direction: column; gap: 10px; }
+.log-item {
+  background: var(--fill);
+  border-radius: 14px;
+  padding: 12px;
+}
+.log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.log-title { font-size: 13.5px; font-weight: 700; }
+.log-date { font-size: 11.5px; color: var(--quiet); }
+.log-games { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.log-game-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  gap: 6px;
+}
+.log-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+select, input[type="number"] {
+  appearance: none;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.del-btn {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--bad);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+.hidden { display: none !important; }
+.foot {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--quiet);
+  text-align: center;
+  line-height: 1.5;
+}
+.pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mini-pill {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 12px;
+  font-weight: 600;
+}
+.empty {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--quiet);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>로또 데이터 랩</h1>
+      <p class="sub" id="subMeta"></p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="gen" role="tab">조합 생성</button>
+    <button class="tab" data-tab="stat" role="tab">통계 (1~1256)</button>
+    <button class="tab" data-tab="log" role="tab">예산·기록</button>
+  </div>
+
+  <!-- TAB 1: 조합 생성 -->
+  <section id="tab-gen">
+    <div class="card">
+      <div class="card-head">
+        <h2>주간 5,000원 (5게임) 조합</h2>
+        <span class="caption" id="targetDrawLabel"></span>
+      </div>
+      <div class="games" id="gamesBox"></div>
+      <div class="legend">
+        <span><i class="dot-ring"></i>통계 가중 추출</span>
+        <span><i class="dot-ring r"></i>무작위 추출</span>
+      </div>
+      <label class="toggle-row">
+        <span class="toggle-text">
+          당첨금 분할 완화 필터
+          <small>생일 구간(1~31) 전부 몰림·직전 회차 중복 최소화</small>
+        </span>
+        <input class="switch" type="checkbox" id="splitFilter" checked>
+      </label>
+      <div class="actions">
+        <button class="btn primary" id="btnGen">새 5게임 뽑기</button>
+        <button class="btn" id="btnCopy">복사용 텍스트 보기</button>
+        <button class="btn" id="btnSave">이번 주 기록 저장</button>
+      </div>
+      <textarea id="copyBox" class="hidden" readonly rows="6" style="width:100%;margin-top:10px;border:0;border-radius:12px;background:var(--fill);color:var(--text);font:inherit;font-size:13px;line-height:1.5;padding:10px 12px;resize:none;"></textarea>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <div class="card">
+      <h2>확률·통계 근거 (요약)</h2>
+      <div class="note">
+        • <strong>A·B·C (3,000원)</strong>: 1~1256회 다출현 가중 3개 + 완전 무작위 3개 혼합<br>
+        • <strong>D·E (2,000원)</strong>: 다출현 가중 + 홀짝(2:4~4:2)·합계(100~175) 분포 기반 6개<br>
+        • <strong>검정 결과</strong>: χ² = <strong id="chi2Text"></strong> (임계값 60.48 미만 → 균등 무작위 분포와 통계적 차이 없음)<br>
+        • <strong>실제 확률</strong>: 1등 <strong>1 / 8,145,060</strong> · 5게임 중 5등 이상 1건↑ 약 <strong>11.4%</strong> (약 <strong>88.6%</strong>는 0원). 어떤 방식도 다음 회차 당첨 확률은 동일하며, 분할 필터는 당첨 시 1인당 수령액 분할 가능성을 줄이기 위한 참고용입니다.
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: 통계 -->
+  <section id="tab-stat" class="hidden">
+    <div class="card">
+      <div class="kpi-grid" id="statKpis"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>번호별 출현 데이터</h2>
+      </div>
+      <div class="seg" id="metricSeg">
+        <button class="chip active" data-m="cnt">전체(1,256회)</button>
+        <button class="chip" data-m="cnt100">최근 100회</button>
+        <button class="chip" data-m="cnt50">최근 50회</button>
+        <button class="chip" data-m="gap">미출현 간격</button>
+      </div>
+      <div class="num-grid" id="numGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>다출현 TOP 10 / 저출현 BOT 10</h2>
+      <div class="caption" style="margin-bottom:6px">전체 1~1256회 본번호 기준 (기대 평균 167.5회)</div>
+      <div class="caption" style="margin-bottom:4px;font-weight:700;color:var(--text)">TOP 10</div>
+      <div class="pills-row" id="top10Box" style="margin-bottom:10px"></div>
+      <div class="caption" style="margin-bottom:4px;font-weight:700;color:var(--text)">BOT 10</div>
+      <div class="pills-row" id="bot10Box"></div>
+    </div>
+
+    <div class="card">
+      <h2>구간별 · 홀짝 · 합계 분포</h2>
+      <div class="caption" style="margin-bottom:6px;font-weight:700;color:var(--text)">번호 구간 (평균 출현수)</div>
+      <div class="bar-wrap" id="zoneBars" style="margin-bottom:14px"></div>
+      <div class="caption" style="margin-bottom:6px;font-weight:700;color:var(--text)">홀 : 짝 비율</div>
+      <div class="bar-wrap" id="oddBars" style="margin-bottom:14px"></div>
+      <div class="caption" style="margin-bottom:6px;font-weight:700;color:var(--text)">6개 번호 합계 구간</div>
+      <div class="bar-wrap" id="sumBars"></div>
+    </div>
+
+    <div class="card">
+      <h2>최근 10회차 당첨번호</h2>
+      <div id="recentBox"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: 예산·기록 -->
+  <section id="tab-log" class="hidden">
+    <div class="card">
+      <div class="kpi-grid" id="logKpis"></div>
+      <div class="caption" style="margin-top:8px">
+        주 5,000원 예산 기준 · 기록한 내역의 실제 지출과 당첨금을 합산합니다.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>구매 기록</h2>
+        <span class="caption" id="logCountLabel"></span>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </section>
+
+  <p class="foot">
+    데이터 출처: 동행복권 공식 발표 (cashlogy.kr, CC BY 4.0)<br>
+    모든 과거 통계는 기록 분석용이며, 다음 회차의 독립 추첨 확률을 높이지 않습니다.
+  </p>
+</div>
+
+<script>
+const DATA = {"meta":{"totalDraws":1256,"firstDraw":1,"firstDate":"2002-12-07","latestDraw":1256,"latestDate":"2026-12-26","latestNums":[9,10,15,21,23,40],"latestBonus":28,"latestFirstWin":2011547200,"latestFirstCnt":15,"expectedPerNum":167.5,"chi2":28.67,"sumAvg":138.3,"sumMed":138.0,"sumMin":48,"sumMax":238,"consecRate":51.8,"birthdayAll31Rate":8.8,"source":"동행복권 공식 발표 (cashlogy.kr, CC BY 4.0)"},"numStats":[{"n":1,"cnt":172,"bonus":34,"cnt50":6,"cnt100":13,"gap":6},{"n":2,"cnt":158,"bonus":36,"cnt50":7,"cnt100":11,"gap":7},{"n":3,"cnt":172,"bonus":32,"cnt50":3,"cnt100":14,"gap":26},{"n":4,"cnt":165,"bonus":35,"cnt50":6,"cnt100":12,"gap":1},{"n":5,"cnt":155,"bonus":25,"cnt50":4,"cnt100":11,"gap":6},{"n":6,"cnt":167,"bonus":35,"cnt50":5,"cnt100":13,"gap":3},{"n":7,"cnt":171,"bonus":32,"cnt50":4,"cnt100":14,"gap":15},{"n":8,"cnt":159,"bonus":26,"cnt50":5,"cnt100":12,"gap":9},{"n":9,"cnt":139,"bonus":28,"cnt50":7,"cnt100":15,"gap":0},{"n":10,"cnt":164,"bonus":29,"cnt50":7,"cnt100":9,"gap":0},{"n":11,"cnt":169,"bonus":26,"cnt50":6,"cnt100":11,"gap":7},{"n":12,"cnt":181,"bonus":28,"cnt50":4,"cnt100":13,"gap":3},{"n":13,"cnt":184,"bonus":28,"cnt50":10,"cnt100":17,"gap":12},{"n":14,"cnt":175,"bonus":24,"cnt50":6,"cnt100":10,"gap":1},{"n":15,"cnt":171,"bonus":26,"cnt50":9,"cnt100":15,"gap":0},{"n":16,"cnt":175,"bonus":30,"cnt50":9,"cnt100":20,"gap":1},{"n":17,"cnt":171,"bonus":33,"cnt50":4,"cnt100":10,"gap":30},{"n":18,"cnt":183,"bonus":20,"cnt50":11,"cnt100":17,"gap":5},{"n":19,"cnt":173,"bonus":22,"cnt50":8,"cnt100":13,"gap":4},{"n":20,"cnt":173,"bonus":30,"cnt50":7,"cnt100":14,"gap":3},{"n":21,"cnt":169,"bonus":25,"cnt50":5,"cnt100":11,"gap":0},{"n":22,"cnt":148,"bonus":22,"cnt50":8,"cnt100":11,"gap":9},{"n":23,"cnt":154,"bonus":22,"cnt50":9,"cnt100":18,"gap":0},{"n":24,"cnt":170,"bonus":34,"cnt50":8,"cnt100":17,"gap":2},{"n":25,"cnt":155,"bonus":24,"cnt50":7,"cnt100":15,"gap":7},{"n":26,"cnt":166,"bonus":32,"cnt50":3,"cnt100":10,"gap":12},{"n":27,"cnt":184,"bonus":34,"cnt50":10,"cnt100":20,"gap":6},{"n":28,"cnt":161,"bonus":27,"cnt50":10,"cnt100":19,"gap":4},{"n":29,"cnt":157,"bonus":18,"cnt50":5,"cnt100":13,"gap":5},{"n":30,"cnt":158,"bonus":32,"cnt50":4,"cnt100":10,"gap":28},{"n":31,"cnt":172,"bonus":32,"cnt50":9,"cnt100":15,"gap":1},{"n":32,"cnt":148,"bonus":34,"cnt50":7,"cnt100":12,"gap":3},{"n":33,"cnt":177,"bonus":32,"cnt50":5,"cnt100":12,"gap":2},{"n":34,"cnt":188,"bonus":24,"cnt50":7,"cnt100":10,"gap":7},{"n":35,"cnt":164,"bonus":31,"cnt50":5,"cnt100":11,"gap":7},{"n":36,"cnt":167,"bonus":25,"cnt50":7,"cnt100":13,"gap":2},{"n":37,"cnt":174,"bonus":26,"cnt50":4,"cnt100":12,"gap":19},{"n":38,"cnt":175,"bonus":30,"cnt50":11,"cnt100":18,"gap":8},{"n":39,"cnt":169,"bonus":25,"cnt50":5,"cnt100":14,"gap":2},{"n":40,"cnt":176,"bonus":22,"cnt50":5,"cnt100":13,"gap":0},{"n":41,"cnt":153,"bonus":19,"cnt50":7,"cnt100":12,"gap":2},{"n":42,"cnt":161,"bonus":25,"cnt50":9,"cnt100":16,"gap":8},{"n":43,"cnt":168,"bonus":36,"cnt50":6,"cnt100":10,"gap":2},{"n":44,"cnt":167,"bonus":24,"cnt50":8,"cnt100":12,"gap":4},{"n":45,"cnt":178,"bonus":22,"cnt50":8,"cnt100":12,"gap":1}],"top10":[34,13,27,18,12,45,33,40,14,16],"bot10":[9,22,32,41,23,5,25,29,2,30],"zones":[{"label":"1~10","cnt":1622,"avg":162.2},{"label":"11~20","cnt":1755,"avg":175.5},{"label":"21~30","cnt":1622,"avg":162.2},{"label":"31~40","cnt":1710,"avg":171.0},{"label":"41~45","cnt":827,"avg":165.4}],"oddDist":[{"k":"0:6","v":17,"pct":1.4},{"k":"1:5","v":85,"pct":6.8},{"k":"2:4","v":285,"pct":22.7},{"k":"3:3","v":417,"pct":33.2},{"k":"4:2","v":334,"pct":26.6},{"k":"5:1","v":99,"pct":7.9},{"k":"6:0","v":19,"pct":1.5}],"sumBuckets":[{"k":"40~59","v":5,"pct":0.4},{"k":"60~79","v":32,"pct":2.5},{"k":"80~99","v":101,"pct":8.0},{"k":"100~119","v":204,"pct":16.2},{"k":"120~139","v":316,"pct":25.2},{"k":"140~159","v":271,"pct":21.6},{"k":"160~179","v":216,"pct":17.2},{"k":"180~199","v":84,"pct":6.7},{"k":"200~219","v":23,"pct":1.8},{"k":"220~239","v":4,"pct":0.3}],"recent10":[{"drwNo":1256,"date":"2026-12-26","nums":[9,10,15,21,23,40],"bonus":28,"firstWin":2011547200,"firstCnt":15,"sell":123779558000},{"drwNo":1255,"date":"2026-12-19","nums":[4,14,16,23,31,45],"bonus":27,"firstWin":2038660849,"firstCnt":14,"sell":118753945000},{"drwNo":1254,"date":"2026-12-12","nums":[24,33,36,39,41,43],"bonus":23,"firstWin":1465062394,"firstCnt":20,"sell":118150581000},{"drwNo":1253,"date":"2026-12-05","nums":[6,12,16,20,32,41],"bonus":18,"firstWin":1681434985,"firstCnt":16,"sell":115131506000},{"drwNo":1252,"date":"2026-11-28","nums":[9,19,23,28,33,44],"bonus":43,"firstWin":1759099758,"firstCnt":16,"sell":118670143000},{"drwNo":1251,"date":"2026-11-21","nums":[14,18,19,29,40,45],"bonus":1,"firstWin":2068843286,"firstCnt":14,"sell":116992886000},{"drwNo":1250,"date":"2026-11-14","nums":[1,5,18,23,27,28],"bonus":8,"firstWin":3103164459,"firstCnt":9,"sell":116731227000},{"drwNo":1249,"date":"2026-11-07","nums":[2,11,16,25,34,35],"bonus":14,"firstWin":2025045509,"firstCnt":14,"sell":118161409000},{"drwNo":1248,"date":"2026-10-31","nums":[16,18,27,36,38,42],"bonus":22,"firstWin":1933658450,"firstCnt":15,"sell":121355508000},{"drwNo":1247,"date":"2026-10-24","nums":[8,14,21,22,42,45],"bonus":24,"firstWin":3637439250,"firstCnt":8,"sell":118981044000}]};
+const LOG_PREFIX = "lotto_log_";
+const FILTER_KEY = "lotto_pref_split_filter";
+
+let currentGames = [];
+let currentMetric = "cnt";
+
+const zClass = n => n <= 10 ? "z1" : n <= 20 ? "z2" : n <= 30 ? "z3" : n <= 40 ? "z4" : "z5";
+const fmtWon = v => Number(v || 0).toLocaleString("ko-KR") + "원";
+const sumArr = a => a.reduce((s, x) => s + x, 0);
+const countOdd = a => a.filter(x => x % 2 === 1).length;
+
+function weightedPick(pool, count, weights) {
+  const avail = pool.slice();
+  const picked = [];
+  for (let i = 0; i < count && avail.length; i++) {
+    let total = 0;
+    for (const n of avail) total += weights[n];
+    let r = Math.random() * total;
+    let idx = 0;
+    for (let j = 0; j < avail.length; j++) {
+      r -= weights[avail[j]];
+      if (r <= 0) { idx = j; break; }
+    }
+    picked.push(avail[idx]);
+    avail.splice(idx, 1);
+  }
+  return picked;
+}
+
+function randomPick(pool, count) {
+  const avail = pool.slice();
+  const picked = [];
+  for (let i = 0; i < count && avail.length; i++) {
+    const idx = Math.floor(Math.random() * avail.length);
+    picked.push(avail[idx]);
+    avail.splice(idx, 1);
+  }
+  return picked;
+}
+
+function buildWeights() {
+  const w = {};
+  for (const s of DATA.numStats) {
+    // 다출현 기반 완만한 가중치 (전체 65% + 최근 100회 35%)
+    w[s.n] = Math.max(1, s.cnt * 0.65 + s.cnt100 * 3.5);
+  }
+  return w;
+}
+
+function passesSplitFilter(nums, lastNums) {
+  if (nums.every(n => n <= 31)) return false;
+  const overlap = nums.filter(n => lastNums.includes(n)).length;
+  if (overlap >= 3) return false;
+  return true;
+}
+
+function generateFiveGames() {
+  const useFilter = document.getElementById("splitFilter").checked;
+  const allNums = Array.from({ length: 45 }, (_, i) => i + 1);
+  const lastNums = DATA.meta.latestNums;
+  const weights = buildWeights();
+  const games = [];
+  const labels = ["A", "B", "C", "D", "E"];
+
+  // A, B, C (3,000원): 통계 가중 3개 + 완전 무작위 3개
+  for (let i = 0; i < 3; i++) {
+    let items = null;
+    for (let tries = 0; tries < 80; tries++) {
+      const stat3 = weightedPick(allNums, 3, weights);
+      const rest = allNums.filter(n => !stat3.includes(n));
+      const rand3 = randomPick(rest, 3);
+      const merged = [
+        ...stat3.map(n => ({ n, src: "stat" })),
+        ...rand3.map(n => ({ n, src: "rand" })),
+      ].sort((a, b) => a.n - b.n);
+      const nums = merged.map(x => x.n);
+      if (!useFilter || passesSplitFilter(nums, lastNums)) {
+        items = merged;
+        break;
+      }
+    }
+    if (!items) {
+      const stat3 = weightedPick(allNums, 3, weights);
+      const rest = allNums.filter(n => !stat3.includes(n));
+      const rand3 = randomPick(rest, 3);
+      items = [...stat3.map(n => ({ n, src: "stat" })), ...rand3.map(n => ({ n, src: "rand" }))].sort((a, b) => a.n - b.n);
+    }
+    games.push({ label: labels[i], kind: "혼합 · 통계3 + 랜덤3", items });
+  }
+
+  // D, E (2,000원): 통계 가중 6개 + 홀짝(2~4)/합계(100~175) 분포 조건
+  for (let i = 3; i < 5; i++) {
+    let items = null;
+    for (let tries = 0; tries < 120; tries++) {
+      const stat6 = weightedPick(allNums, 6, weights).sort((a, b) => a - b);
+      const s = sumArr(stat6);
+      const o = countOdd(stat6);
+      const shapeOk = s >= 100 && s <= 175 && o >= 2 && o <= 4;
+      const filterOk = !useFilter || passesSplitFilter(stat6, lastNums);
+      if (shapeOk && filterOk) {
+        items = stat6.map(n => ({ n, src: "stat" }));
+        break;
+      }
+    }
+    if (!items) {
+      items = weightedPick(allNums, 6, weights).sort((a, b) => a - b).map(n => ({ n, src: "stat" }));
+    }
+    games.push({ label: labels[i], kind: "통계 · 분포기반 6개", items });
+  }
+
+  currentGames = games;
+  renderGames();
+}
+
+function renderGames() {
+  const box = document.getElementById("gamesBox");
+  box.innerHTML = currentGames.map(g => {
+    const nums = g.items.map(x => x.n);
+    const s = sumArr(nums);
+    const o = countOdd(nums);
+    const over31 = nums.filter(n => n > 31).length;
+    return `
+      <div class="game-row">
+        <div class="game-meta">
+          <span class="game-label">${g.label} 게임</span>
+          <span class="game-tag">${g.kind}</span>
+        </div>
+        <div class="balls">
+          ${g.items.map(x => `<span class="ball ${zClass(x.n)} ${x.src === "rand" ? "is-rand" : "is-stat"}">${x.n}</span>`).join("")}
+        </div>
+        <div class="game-info">합계 ${s} · 홀:짝 ${o}:${6 - o} · 32↑ ${over31}개</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(() => { t.textContent = ""; }, 2200);
+}
+
+function renderStats() {
+  const m = DATA.meta;
+  document.getElementById("statKpis").innerHTML = `
+    <div class="kpi"><div class="label">분석 회차</div><div class="val">${m.totalDraws.toLocaleString()}<span class="unit">회</span></div></div>
+    <div class="kpi"><div class="label">기대 평균</div><div class="val">${m.expectedPerNum}<span class="unit">회</span></div></div>
+    <div class="kpi"><div class="label">카이제곱 χ²</div><div class="val">${m.chi2}</div></div>
+    <div class="kpi"><div class="label">합계 평균</div><div class="val">${m.sumAvg}</div></div>
+  `;
+
+  document.getElementById("top10Box").innerHTML = DATA.top10.map(n => {
+    const st = DATA.numStats[n - 1];
+    return `<span class="mini-pill">${n}번 · ${st.cnt}회</span>`;
+  }).join("");
+  document.getElementById("bot10Box").innerHTML = DATA.bot10.map(n => {
+    const st = DATA.numStats[n - 1];
+    return `<span class="mini-pill">${n}번 · ${st.cnt}회</span>`;
+  }).join("");
+
+  const maxZone = Math.max(...DATA.zones.map(z => z.avg));
+  document.getElementById("zoneBars").innerHTML = DATA.zones.map(z => `
+    <div class="bar-row">
+      <span>${z.label}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(z.avg / maxZone * 100).toFixed(1)}%"></div></div>
+      <span class="bar-val">${z.avg}회</span>
+    </div>
+  `).join("");
+
+  const maxOdd = Math.max(...DATA.oddDist.map(z => z.pct));
+  document.getElementById("oddBars").innerHTML = DATA.oddDist.map(z => `
+    <div class="bar-row">
+      <span>${z.k}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(z.pct / maxOdd * 100).toFixed(1)}%"></div></div>
+      <span class="bar-val">${z.pct}%</span>
+    </div>
+  `).join("");
+
+  const maxSum = Math.max(...DATA.sumBuckets.map(z => z.pct));
+  document.getElementById("sumBars").innerHTML = DATA.sumBuckets.map(z => `
+    <div class="bar-row">
+      <span>${z.k}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(z.pct / maxSum * 100).toFixed(1)}%"></div></div>
+      <span class="bar-val">${z.pct}%</span>
+    </div>
+  `).join("");
+
+  document.getElementById("recentBox").innerHTML = DATA.recent10.map(r => `
+    <div class="recent-row">
+      <div class="recent-top">
+        <strong>제${r.drwNo}회</strong>
+        <span>${r.date} · 1등 ${r.firstCnt}명</span>
+      </div>
+      <div class="balls">
+        ${r.nums.map(n => `<span class="ball sm ${zClass(n)}">${n}</span>`).join("")}
+        <span class="plus">+</span>
+        <span class="ball sm bonus">${r.bonus}</span>
+      </div>
+    </div>
+  `).join("");
+
+  renderNumGrid();
+}
+
+function renderNumGrid() {
+  const unit = currentMetric === "gap" ? "회 전" : "회";
+  document.getElementById("numGrid").innerHTML = DATA.numStats.map(s => `
+    <div class="num-cell">
+      <div class="n">${s.n}</div>
+      <div class="c">${s[currentMetric]}${unit}</div>
+    </div>
+  `).join("");
+}
+
+function getLogs() {
+  const items = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(LOG_PREFIX)) {
+      try {
+        const obj = JSON.parse(localStorage.getItem(k));
+        if (obj && obj.id) items.push(obj);
+      } catch (e) {}
+    }
+  }
+  return items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+function renderLogs() {
+  const logs = getLogs();
+  const totalSpent = logs.reduce((s, x) => s + (x.cost || 5000), 0);
+  const settled = logs.filter(x => x.status !== "pending");
+  const totalWon = settled.reduce((s, x) => s + Number(x.prize || 0), 0);
+  const settledSpent = settled.reduce((s, x) => s + (x.cost || 5000), 0);
+  const net = totalWon - settledSpent;
+  const roi = settledSpent > 0 ? ((totalWon / settledSpent - 1) * 100).toFixed(1) : "0.0";
+
+  document.getElementById("logKpis").innerHTML = `
+    <div class="kpi"><div class="label">총 지출</div><div class="val">${(totalSpent / 1000).toLocaleString()}<span class="unit">천원</span></div></div>
+    <div class="kpi"><div class="label">총 당첨</div><div class="val">${totalWon.toLocaleString()}<span class="unit">원</span></div></div>
+    <div class="kpi"><div class="label">정산 손익</div><div class="val ${net > 0 ? "pos" : net < 0 ? "neg" : ""}">${net > 0 ? "+" : ""}${net.toLocaleString()}<span class="unit">원</span></div></div>
+    <div class="kpi"><div class="label">회수율</div><div class="val">${roi}<span class="unit">%</span></div></div>
+  `;
+  document.getElementById("logCountLabel").textContent = `${logs.length}건`;
+
+  const box = document.getElementById("logList");
+  if (!logs.length) {
+    box.innerHTML = `<div class="empty">아직 저장된 구매 기록이 없어요.<br>조합 생성 탭에서 <strong>이번 주 기록 저장</strong>을 누르면 여기에 쌓입니다.</div>`;
+    return;
+  }
+
+  box.innerHTML = logs.map(item => `
+    <div class="log-item" data-id="${item.id}">
+      <div class="log-head">
+        <span class="log-title">제${item.drawNo}회 목표 · ${fmtWon(item.cost || 5000)}</span>
+        <span class="log-date">${item.date}</span>
+      </div>
+      <div class="log-games">
+        ${(item.games || []).map(g => `
+          <div class="log-game-line">
+            <strong>${g.label}</strong>
+            <span>${(g.nums || []).join(", ")}</span>
+            <span class="caption">${g.label <= "C" ? "혼합" : "통계"}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="log-controls">
+        <select data-role="status">
+          <option value="pending" ${item.status === "pending" ? "selected" : ""}>미추첨</option>
+          <option value="lose" ${item.status === "lose" ? "selected" : ""}>낙첨 (0원)</option>
+          <option value="r5" ${item.status === "r5" ? "selected" : ""}>5등 (5,000원)</option>
+          <option value="r4" ${item.status === "r4" ? "selected" : ""}>4등 (50,000원)</option>
+          <option value="custom" ${item.status === "custom" ? "selected" : ""}>직접 입력</option>
+        </select>
+        ${item.status === "custom" ? `<input type="number" data-role="prize" value="${Number(item.prize || 0)}" placeholder="당첨금(원)" style="width:120px">` : ""}
+        <button class="del-btn" data-role="del">삭제</button>
+      </div>
+    </div>
+  `).join("");
+
+  box.querySelectorAll(".log-item").forEach(el => {
+    const id = el.dataset.id;
+    const key = LOG_PREFIX + id;
+    const sel = el.querySelector('[data-role="status"]');
+    if (sel) {
+      sel.addEventListener("change", () => {
+        const obj = JSON.parse(localStorage.getItem(key));
+        obj.status = sel.value;
+        if (sel.value === "pending" || sel.value === "lose") obj.prize = 0;
+        if (sel.value === "r5") obj.prize = 5000;
+        if (sel.value === "r4") obj.prize = 50000;
+        localStorage.setItem(key, JSON.stringify(obj));
+        renderLogs();
+      });
+    }
+    const inp = el.querySelector('[data-role="prize"]');
+    if (inp) {
+      inp.addEventListener("change", () => {
+        const obj = JSON.parse(localStorage.getItem(key));
+        obj.prize = Math.max(0, Number(inp.value || 0));
+        localStorage.setItem(key, JSON.stringify(obj));
+        renderLogs();
+      });
+    }
+    const del = el.querySelector('[data-role="del"]');
+    if (del) {
+      del.addEventListener("click", () => {
+        localStorage.removeItem(key);
+        renderLogs();
+      });
+    }
+  });
+}
+
+function init() {
+  const m = DATA.meta;
+  document.getElementById("subMeta").textContent = `1~${m.latestDraw}회 공식 데이터 기준 (${m.latestDate})`;
+  document.getElementById("targetDrawLabel").textContent = `다음 회차 제${m.latestDraw + 1}회 참고`;
+  document.getElementById("chi2Text").textContent = String(m.chi2);
+
+  // 저장된 필터 복원 (쓰기는 탭할 때만!)
+  const savedFilter = localStorage.getItem(FILTER_KEY);
+  if (savedFilter === "0") document.getElementById("splitFilter").checked = false;
+
+  document.getElementById("splitFilter").addEventListener("change", e => {
+    localStorage.setItem(FILTER_KEY, e.target.checked ? "1" : "0");
+    generateFiveGames();
+  });
+
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.tab;
+      ["gen", "stat", "log"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== target);
+      });
+      if (target === "log") renderLogs();
+    });
+  });
+
+  document.querySelectorAll("#metricSeg .chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#metricSeg .chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      currentMetric = chip.dataset.m;
+      renderNumGrid();
+    });
+  });
+
+  document.getElementById("btnGen").addEventListener("click", () => {
+    generateFiveGames();
+    showToast("새 5게임을 조합했어요.");
+  });
+
+  document.getElementById("btnCopy").addEventListener("click", () => {
+    const lines = [`[로또 제${m.latestDraw + 1}회 참고 · 5,000원]`];
+    currentGames.forEach(g => {
+      lines.push(`${g.label}: ${g.items.map(x => x.n).join(", ")} (${g.label <= "C" ? "통계3+랜덤3" : "통계6"})`);
+    });
+    const box = document.getElementById("copyBox");
+    box.value = lines.join("\n");
+    box.classList.remove("hidden");
+    box.focus();
+    box.select();
+    showToast("아래 칸을 길게 눌러 복사하세요.");
+  });
+
+  document.getElementById("btnSave").addEventListener("click", () => {
+    const now = new Date();
+    const id = String(Date.now());
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const entry = {
+      id,
+      drawNo: m.latestDraw + 1,
+      date: dateStr,
+      cost: 5000,
+      status: "pending",
+      prize: 0,
+      createdAt: now.getTime(),
+      games: currentGames.map(g => ({ label: g.label, nums: g.items.map(x => x.n) })),
+    };
+    localStorage.setItem(LOG_PREFIX + id, JSON.stringify(entry));
+    showToast("예산·기록 탭에 저장했어요.");
+  });
+
+  generateFiveGames();
+  renderStats();
+  renderLogs();
+}
+
+init();
+</script>
+</body>
+</html>
